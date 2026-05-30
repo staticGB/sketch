@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pencil Sketch App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #f3f4f6; }
+        canvas { background-color: #ffffff; cursor: crosshair; touch-action: none; }
+    </style>
+</head>
+<body class="flex flex-col items-center p-4">
+    <h1 class="text-2xl font-bold mb-4">Pencil Sketch Canvas</h1>
+    
+    <div class="mb-4 space-x-2">
+        <button id="clearBtn" class="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600">Clear Canvas</button>
+        <span class="text-gray-600 italic">Drag on the white area to sketch.</span>
+    </div>
+
+    <canvas id="sketchCanvas" width="800" height="600" class="border shadow-lg rounded-lg"></canvas>
+
+    <div class="mt-4 w-full max-w-[800px]">
+        <h3 class="text-lg font-bold mb-2">🤖 Script Panel</h3>
+        <textarea id="scriptInput" rows="6" class="w-full border rounded p-2 font-mono text-sm bg-gray-900 text-green-400"
+            placeholder="// Available: cx, W(800), H(600), clear()&#10;// cx.fillStyle='red'; cx.fillRect(100,100,50,50); redraw();"></textarea>
+        <div class="mt-2 space-x-2">
+            <button id="runScript" class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">▶ Run</button>
+            <button id="stopScript" class="px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600 hidden">⏹ Stop</button>
+            <label class="ml-4"><input type="checkbox" id="animateScript"> Animate (step by step)</label>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('sketchCanvas');
+        const ctx = canvas.getContext('2d');
+        const clearBtn = document.getElementById('clearBtn');
+
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+
+        ctx.strokeStyle = 'rgba(80, 80, 80, 0.4)';
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 1;
+
+        function getMousePos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        }
+
+        function startDrawing(e) {
+            isDrawing = true;
+            const pos = getMousePos(e);
+            lastX = pos.x;
+            lastY = pos.y;
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+            const pos = getMousePos(e);
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            const jitter = 1.5;
+            const currentX = pos.x + (Math.random() * jitter * 2 - jitter);
+            const currentY = pos.y + (Math.random() * jitter * 2 - jitter);
+            ctx.lineTo(currentX, currentY);
+            ctx.stroke();
+            lastX = pos.x;
+            lastY = pos.y;
+        }
+
+        function stopDrawing() { isDrawing = false; }
+
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseout', stopDrawing);
+
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); startDrawing(e); });
+        canvas.addEventListener('touchmove', (e) => { e.preventDefault(); draw(e); });
+        canvas.addEventListener('touchend', stopDrawing);
+
+        clearBtn.addEventListener('click', () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        });
+
+        // ── Script Panel ──
+        const W = 800, H = 600;
+        function clear(){ ctx.clearRect(0, 0, W, H); }
+        function redraw(){}
+
+        document.getElementById('runScript').addEventListener('click', () => {
+            const code = document.getElementById('scriptInput').value;
+            const animate = document.getElementById('animateScript').checked;
+            const stopBtn = document.getElementById('stopScript');
+            
+            function exec(line) {
+                const fn = new Function('cx', 'W', 'H', 'clear', 'redraw', line);
+                fn(ctx, W, H, clear, redraw);
+            }
+            
+            if (animate) {
+                stopBtn.classList.remove('hidden');
+                stopBtn.style.display = '';
+                const lines = code.split('\n').filter(l => l.trim() && !l.trim().startsWith('//'));
+                let i = 0, timer;
+                function step() {
+                    if (i >= lines.length) { stopBtn.classList.add('hidden'); stopBtn.style.display = 'none'; return; }
+                    exec(lines[i]); i++;
+                    timer = setTimeout(step, 200);
+                }
+                stopBtn.onclick = () => { clearTimeout(timer); stopBtn.classList.add('hidden'); stopBtn.style.display = 'none'; };
+                step();
+            } else {
+                exec(code);
+            }
+        });
+    </script>
+</body>
+</html>
